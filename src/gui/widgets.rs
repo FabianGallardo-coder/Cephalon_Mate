@@ -1,15 +1,20 @@
 //! Widgets reutilizables para la GUI Cephalon.
+//!
+//! Biblioteca de componentes: varios todavía no están conectados a la interfaz
+//! (se van a usar en fases siguientes), por eso el lint de código muerto queda
+//! desactivado a nivel de módulo.
+#![allow(dead_code)]
 
-use eframe::egui::{Color32, RichText, Ui, Vec2, Sense, Response, Painter, Rect, Shape, Stroke, TextureHandle, Pos2, pos2, vec2, Frame, Image, Button};
+use eframe::egui::{Color32, RichText, Ui, Vec2, Sense, Response, Shape, Stroke, TextureHandle, Pos2, pos2, vec2, Frame, Image};
 // Tooltip is not available as a public struct in egui 0.30; using ui.tooltip() instead
 
-use crate::gui::theme::{GOLD, BG, FG, DIM, OK, ERR, ACCENT};
+use crate::gui::theme::{GOLD, BG, FG, DIM, ACCENT};
 
 /// Panel con estilo Warframe (borde oro sutil, fondo void).
 pub fn warframe_panel(ui: &mut Ui, title: &str, add_contents: impl FnOnce(&mut Ui)) {
     Frame::none()
         .fill(crate::gui::theme::SURFACE)
-        .stroke(Stroke::new(1.0, crate::gui::theme::BORDER))
+        .stroke(Stroke::new(1.0_f32, crate::gui::theme::BORDER))
         .rounding(8.0)
         .inner_margin(12.0)
         .show(ui, |ui| {
@@ -42,12 +47,12 @@ pub fn orokin_divider(ui: &mut Ui) {
     let y = rect.center().y;
     painter.line_segment(
         [rect.left_top(), rect.right_top()],
-        Stroke::new(1.0, crate::gui::theme::BORDER),
+        Stroke::new(1.0_f32, crate::gui::theme::BORDER),
     );
     // Detalle central dorado
     let cx = rect.center().x;
     painter.circle_filled(pos2(cx, y), 4.0, GOLD);
-    painter.circle_stroke(pos2(cx, y), 6.0, Stroke::new(1.0, GOLD));
+    painter.circle_stroke(pos2(cx, y), 6.0, Stroke::new(1.0_f32, GOLD));
 }
 
 /// Indicador de estado (círculo coloreado + label).
@@ -58,7 +63,7 @@ pub fn status_indicator(ui: &mut Ui, label: &str, color: Color32, online: bool) 
         let painter = ui.painter();
         painter.circle_filled(center, radius, color);
         if online {
-            painter.circle_stroke(center, radius + 2.0, Stroke::new(1.5, color.gamma_multiply(0.5)));
+            painter.circle_stroke(center, radius + 2.0, Stroke::new(1.5_f32, color.gamma_multiply(0.5)));
         }
         ui.add_space(radius * 2.0 + 8.0);
         ui.label(RichText::new(label).size(12.0).color(if online { FG } else { DIM }));
@@ -69,7 +74,7 @@ pub fn status_indicator(ui: &mut Ui, label: &str, color: Color32, online: bool) 
 pub fn item_card(ui: &mut Ui, name: &str, subtitle: &str, icon: Option<&TextureHandle>, color: Color32) {
     Frame::none()
         .fill(crate::gui::theme::SURFACE)
-        .stroke(Stroke::new(1.0, crate::gui::theme::BORDER))
+        .stroke(Stroke::new(1.0_f32, crate::gui::theme::BORDER))
         .rounding(6.0)
         .inner_margin(8.0)
         .show(ui, |ui| {
@@ -116,7 +121,7 @@ pub fn cephalon_spinner(ui: &mut Ui, size: f32) {
 pub fn tool_tooltip(ui: &mut Ui, tool_name: &str, args: &str, result_preview: &str) {
     egui::Frame::none()
         .fill(crate::gui::theme::SURFACE)
-        .stroke(Stroke::new(1.0, crate::gui::theme::BORDER))
+        .stroke(Stroke::new(1.0_f32, crate::gui::theme::BORDER))
         .rounding(8.0)
         .inner_margin(12.0)
         .show(ui, |ui| {

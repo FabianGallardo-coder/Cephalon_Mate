@@ -1,9 +1,14 @@
 //! Carga de assets del Warframe Fansite Kit — logos, sprites HUD, imágenes.
 //! Solo se cargan los archivos necesarios (liviano).
+//!
+//! La caché de íconos (`icon_cache` / `get_icon`) y el acceso a sprites HUD
+//! (`get_hud`) están pensados para las vistas de items que llegarán en una
+//! fase siguiente; por eso el lint de código muerto queda desactivado.
+#![allow(dead_code)]
 
 use eframe::egui::ColorImage;
-use image::{DynamicImage, ImageFormat};
-use std::path::{Path, PathBuf};
+use image::DynamicImage;
+use std::path::PathBuf;
 
 /// Sheet de sprites/UI cargados del Fansite Kit.
 pub struct SpriteSheet {

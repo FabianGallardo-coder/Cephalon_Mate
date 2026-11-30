@@ -7,7 +7,6 @@ pub mod widgets;
 
 use crate::audio::{AudioEvent, AudioPlayer, NpcMessageKind, Personality};
 use crate::brain::chat::{ChatMessage, StreamMsg};
-use crate::brain::tools::ToolCall;
 use crate::brain::client::OllamaClient;
 use crate::brain::tools;
 use crate::brain::worldstate::WorldState;
@@ -16,11 +15,10 @@ use crate::ui::ChatEntry;
 use crate::brain::intent::{prefetch_intents, prefetch_unknowns, asks_game_data};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use eframe::egui;
-use egui::{Color32, TextureHandle, Vec2};
-use std::collections::VecDeque;
+use egui::{TextureHandle, Vec2};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Estado compartido entre el event loop y la GUI.
 #[derive(Clone)]
@@ -66,7 +64,6 @@ pub struct CephalonGui {
     ollama: OllamaClient,
     audio_player: Option<AudioPlayer>,
     logo_texture: Option<TextureHandle>,
-    sprites: assets::SpriteSheet,
     // Canales para comunicación con thread de streaming
     stream_tx: Option<Sender<StreamMsg>>,
     stream_rx: Option<Receiver<StreamMsg>>,
@@ -82,8 +79,6 @@ pub struct CephalonGui {
     wfcd_bg_rx: Option<Receiver<crate::WfcdMsg>>,
     // Config
     config: Config,
-    // UI state
-    last_repaint: Instant,
 }
 
 impl CephalonGui {
@@ -107,11 +102,9 @@ impl CephalonGui {
 
         // Logo texture
         let logo_texture = sprites.logo.as_ref().map(|img| {
-            let rgba = img.to_rgba8();
-            let size = [rgba.width() as usize, rgba.height() as usize];
             cc.egui_ctx.load_texture(
                 "cephalon_logo",
-                egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()),
+                assets::dynamic_to_color_image(img),
                 egui::TextureOptions::default(),
             )
         });
@@ -143,7 +136,6 @@ impl CephalonGui {
             ollama,
             audio_player: Some(audio_player),
             logo_texture,
-            sprites,
             stream_tx: Some(stream_tx),
             stream_rx: Some(stream_rx),
             ws_manual_tx: Some(ws_manual_tx),
@@ -153,7 +145,6 @@ impl CephalonGui {
             ws_bg_rx: Some(ws_bg_rx),
             wfcd_bg_rx: Some(wfcd_bg_rx),
             config,
-            last_repaint: Instant::now(),
         }
     }
 
@@ -481,8 +472,35 @@ impl CephalonGui {
     }
 
     fn render_worldstate(&self, ui: &mut egui::Ui) {
+        // Toolbar: acciones manuales (usan los canales ws_manual_tx / sync_tx)
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new("🌍 WORLDSTATE").color(theme::GOLD).size(16.0));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .button("📥 Sync WFCD")
+                    .on_hover_text("Re-sincroniza la base local con WFCD (26 categorías)")
+                    .clicked()
+                {
+                    if let Some(tx) = self.sync_tx.clone() {
+                        crate::spawn_wfcd_sync(tx);
+                    }
+                }
+                if ui
+                    .button("🔄 Actualizar")
+                    .on_hover_text("Fuerza un refresco inmediato del worldstate")
+                    .clicked()
+                {
+                    if let Some(tx) = self.ws_manual_tx.clone() {
+                        thread::spawn(move || {
+                            let _ = tx.send(crate::brain::worldstate::fetch_now());
+                        });
+                    }
+                }
+            });
+        });
+        ui.separator();
+
         egui::ScrollArea::vertical().show(ui, |ui| {
-            ui.heading(egui::RichText::new("🌍 WORLDSTATE").color(theme::GOLD).size(16.0));
             ui.separator();
 
             if let Some(ws) = &*self.state.worldstate.lock().unwrap() {
@@ -591,7 +609,7 @@ impl CephalonGui {
                     // Thinking indicator
                     if *self.state.thinking.lock().unwrap() {
                         ui.horizontal(|ui| {
-                            ui.spinner();
+                            crate::gui::widgets::cephalon_spinner(ui, 14.0);
                             let pending = self.state.pending.lock().unwrap();
                             if pending.is_empty() {
                                 ui.label(egui::RichText::new("pensando...").color(theme::DIM).italics());
@@ -630,7 +648,7 @@ impl CephalonGui {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(egui::RichText::new("Enter: enviar  ·  Tab: completar  ·  Esc: salir").size(10.0).color(theme::DIM));
                     ui.separator();
-                    ui.label(egui::RichText::new("Assets: Warframe Fansite Kit (Digital Extremes)  ·  Data: WFCD · warframe.market · warframestat.us").size(9.0).color(theme::DIM).italic());
+                    ui.label(egui::RichText::new("Assets: Warframe Fansite Kit (Digital Extremes)  ·  Data: WFCD · warframe.market · warframestat.us").size(9.0).color(theme::DIM).italics());
                 });
             });
         });
