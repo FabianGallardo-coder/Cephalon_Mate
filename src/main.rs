@@ -1274,6 +1274,11 @@ fn send_chat(
                  No digas sólo \"en misiones\".\n\
                  - No afirmes drops, polaridades, stats, precios, ingredientes ni recetas \
                  que no aparezcan en los datos verificados.\n\
+                 - Copia los nombres de items, mods y fuentes COMO ESTÁN: completos y sin \
+                 abreviar ni recortar (\"Accelerated Blast\", nunca \"Accel Blst\").\n\
+                 - No asignes ninguna probabilidad que no aparezca literalmente en los \
+                 datos verificados. Si un dato no trae %, di que no tiene probabilidad \
+                 conocida.\n\
                  - Para un item marcado como NO CATALOGADO, di con honestidad que ese \
                  dato no está disponible (ejemplo: \"Ordis no tiene ese dato en su \
                  memoria, Tenno\") y no lo inventes.",
@@ -1288,8 +1293,16 @@ fn send_chat(
             }
         }
 
+        // Con datos verificados inyectados, temperatura baja: el modelo debe
+        // copiar nombres y probabilidades tal como aparecen, sin recortarlos
+        // ("Accel Blst") ni inventar porcentajes que no están en los datos.
+        let grounded = !block.is_empty();
+        let gen_options = grounded.then_some(crate::brain::chat::GenOptions {
+            temperature: Some(0.2),
+        });
+
         for _round in 0..MAX_TOOL_ROUNDS {
-            let result = client.chat_stream(&model_name, &messages, Some(&tools), |token| {
+            let result = client.chat_stream(&model_name, &messages, Some(&tools), gen_options, |token| {
                 let _ = tx.send(StreamMsg::Token(token.to_string()));
             });
 

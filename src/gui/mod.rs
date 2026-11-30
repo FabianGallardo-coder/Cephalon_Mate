@@ -194,7 +194,10 @@ impl CephalonGui {
         for intent in &intents {
             let output = tools::execute(&intent.tool, &intent.args);
             block.push_str(&format!(
-                "\n\n[DATOS VERIFICADOS — herramienta `{}`]\n{}\n[Fin de los datos verificados.]",
+                "\n\n[DATOS VERIFICADOS — herramienta `{}`]\n{}\n\
+                 [Fin de los datos verificados. Usa EXCLUSIVAMENTE esta información: \
+                 cita cada fuente con su probabilidad tal como aparece, sin inventar ni \
+                 atribuir la polaridad al enemigo.]",
                 intent.tool, output
             ));
             // Mostrar tool en HUD
@@ -206,10 +209,25 @@ impl CephalonGui {
             }
         }
 
-        // Guard anti-alucinación
+        // Guard anti-alucinación (mismas reglas que la TUI/--ask)
         if asks_game_data {
             block.push_str(
-                "\n\n[REGLAS DE RESPUESTA]\n- Resume datos verificados (máx 10 líneas) y cita fuentes con probabilidad.\n- Si preguntas por drops: mínimo DOS fuentes con nombre exacto + %.\n- No inventes drops, polaridades, stats, precios, ingredientes ni recetas.\n- Para ITEM NO CATALOGADO: di que no tienes el dato, no lo inventes.",
+                "\n\n[REGLAS DE RESPUESTA]\n\
+                 - Redacta tu respuesta en tu propio estilo, sin copiar estos bloques \
+                 literalmente: resume los datos verificados (máximo 10 líneas) y cita las \
+                 fuentes con su probabilidad tal como aparecen.\n\
+                 - Si la pregunta es por dónde conseguir algo, da como mínimo DOS fuentes \
+                 concretas: nombre exacto de la fuente + probabilidad (ej. \"Charger — 33 %\"). \
+                 No digas sólo \"en misiones\".\n\
+                 - No afirmes drops, polaridades, stats, precios, ingredientes ni recetas \
+                 que no aparezcan en los datos verificados.\n\
+                 - Copia los nombres de items, mods y fuentes COMO ESTÁN: completos y sin \
+                 abreviar ni recortar (\"Accelerated Blast\", nunca \"Accel Blst\").\n\
+                 - No asignes ninguna probabilidad que no aparezca literalmente en los \
+                 datos verificados. Si un dato no trae %, di que no tiene probabilidad \
+                 conocida.\n\
+                 - Para un item marcado como NO CATALOGADO, di con honestidad que ese \
+                 dato no está disponible y no lo inventes.",
             );
         }
 
@@ -238,6 +256,11 @@ impl CephalonGui {
         let tx = self.stream_tx.clone().unwrap();
         let audio_tx = self.audio_player.clone();
 
+        // Con datos verificados, temperatura baja para citar sin recortar.
+        let gen_options = (!block.is_empty()).then_some(crate::brain::chat::GenOptions {
+            temperature: Some(0.2),
+        });
+
         // Thread de streaming
         thread::spawn(move || {
             let client = OllamaClient::new(host);
@@ -245,7 +268,7 @@ impl CephalonGui {
 
             const MAX_TOOL_ROUNDS: usize = 4;
             for _round in 0..MAX_TOOL_ROUNDS {
-                let result = client.chat_stream(&model, &messages, Some(&tools), |token| {
+                let result = client.chat_stream(&model, &messages, Some(&tools), gen_options, |token| {
                     let _ = tx.send(StreamMsg::Token(token.to_string()));
                 });
 

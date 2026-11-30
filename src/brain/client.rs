@@ -93,6 +93,7 @@ impl OllamaClient {
             messages,
             stream: false,
             tools: None,
+            options: None,
         };
         let mut resp = self
             .chat_agent
@@ -114,6 +115,7 @@ impl OllamaClient {
         model: &str,
         messages: &[crate::brain::ChatMessage],
         tools: Option<&[crate::brain::tools::ToolDef]>,
+        options: Option<crate::brain::chat::GenOptions>,
         mut on_token: impl FnMut(&str),
     ) -> Result<Vec<crate::brain::tools::ToolCall>, String> {
         let body = crate::brain::chat::ChatRequest {
@@ -121,6 +123,7 @@ impl OllamaClient {
             messages,
             stream: true,
             tools,
+            options,
         };
         let resp = self
             .stream_agent
@@ -277,6 +280,7 @@ mod tests {
                 "cehalon-ordis",
                 &[crate::brain::ChatMessage::user("hola, en una frase")],
                 None,
+                None,
                 |t| chunks.push(t.to_string()),
             )
             .expect("el stream debe terminar bien");
@@ -302,7 +306,7 @@ mod tests {
         // Pase 1: el modelo debe pedir la tool.
         // Usamos qwen2.5:3b (base) porque cehalon-ordis responde en personaje sin llamar tools.
         let calls = c
-            .chat_stream("qwen2.5:3b", &messages, Some(&all), |_| {})
+            .chat_stream("qwen2.5:3b", &messages, Some(&all), None, |_| {})
             .expect("pase 1");
         assert!(!calls.is_empty(), "el modelo no pidió ninguna tool");
         assert_eq!(calls[0].function.name, "worldstate", "esperaba worldstate()");
@@ -318,7 +322,7 @@ mod tests {
         // Pase 2: respuesta final SIN pedir más tools.
         let mut final_text = String::new();
         let calls2 = c
-            .chat_stream("qwen2.5:3b", &messages, Some(&all), |t| final_text.push_str(t))
+            .chat_stream("qwen2.5:3b", &messages, Some(&all), None, |t| final_text.push_str(t))
             .expect("pase 2");
         assert!(calls2.is_empty(), "no debe pedir tools otra vez");
         assert!(!final_text.trim().is_empty(), "respuesta final vacía");

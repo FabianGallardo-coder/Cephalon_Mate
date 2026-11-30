@@ -60,6 +60,17 @@ impl ChatMessage {
     }
 }
 
+/// Opciones de generación (`options` del body de `/api/chat`).
+///
+/// Se usan para bajar la temperatura cuando la respuesta se apoya en datos
+/// verificados: con `temperature` baja el modelo cita los nombres y las
+/// probabilidades tal como aparecen, en vez de recortarlos o inventarlos.
+#[derive(Debug, Serialize, Default, Clone, Copy)]
+pub struct GenOptions {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub temperature: Option<f32>,
+}
+
 /// Cuerpo del request a `/api/chat`.
 #[derive(Serialize)]
 pub(super) struct ChatRequest<'a> {
@@ -68,6 +79,8 @@ pub(super) struct ChatRequest<'a> {
     pub stream: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tools: Option<&'a [super::tools::ToolDef]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub options: Option<GenOptions>,
 }
 
 /// Respuesta de `/api/chat` (solo leemos `message.content`).
@@ -118,5 +131,40 @@ mod tests {
         let back: ChatMessage = serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
         assert_eq!(back.role, "assistant");
         assert_eq!(back.content, "¡Hola Tenno!");
+    }
+
+    /// Con datos verificados se manda `options.temperature` baja para que el
+    /// modelo cite nombres y probabilidades sin recortarlos ni inventarlos.
+    #[test]
+    fn request_carries_temperature_when_set() {
+        let messages = [ChatMessage::user("¿qué mods van en Nova?")];
+        let body = ChatRequest {
+            model: "cehalon-ordis",
+            messages: &messages,
+            stream: true,
+            tools: None,
+            options: Some(GenOptions {
+                temperature: Some(0.2),
+            }),
+        };
+        let v = serde_json::to_value(&body).unwrap();
+        // 0.2_f32 se serializa con su imprecisión binaria: comparamos con margen.
+        let temp = v["options"]["temperature"].as_f64().expect("temperature numérica");
+        assert!((temp - 0.2).abs() < 1e-6, "temperature = {temp}");
+    }
+
+    /// Sin opciones no se serializa el campo (Ollama usa la del Modelfile).
+    #[test]
+    fn request_omits_options_when_none() {
+        let messages = [ChatMessage::user("hola")];
+        let body = ChatRequest {
+            model: "cehalon-ordis",
+            messages: &messages,
+            stream: true,
+            tools: None,
+            options: None,
+        };
+        let v = serde_json::to_value(&body).unwrap();
+        assert!(v.get("options").is_none(), "no debe mandar options vacío");
     }
 }

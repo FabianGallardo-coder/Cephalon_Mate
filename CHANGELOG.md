@@ -65,6 +65,11 @@ Primera versión estable del asistente.
   upstream ya no publica el `items.json` agregado.
 - Los Modelfiles de Ordis, Suda y Simaris exigen consultar las tools para
   obtener datos de items, drops, polaridades y precios antes de responder.
+- La GUI usa ahora el mismo bloque de datos verificados y las mismas reglas
+  de respuesta que la TUI y `--ask` (antes tenía una versión resumida).
+- Cuando el mensaje lleva datos verificados, la petición a Ollama se envía con
+  `options.temperature = 0.2` para citarlos con fidelidad; en conversación
+  normal se mantiene la temperatura del Modelfile.
 
 ### Corregido
 
@@ -74,5 +79,18 @@ Primera versión estable del asistente.
   rondas de herramientas.
 - Se normalizan las probabilidades de drop de WFCD a porcentaje (0-100 %),
   corrigiendo el caso que mostraba valores como `860 %`.
+- La GUI crasheaba al arrancar con `No font data found for "JetBrains Mono"`:
+  las familias se registraban sin datos. Ahora las fuentes del sistema se
+  cargan desde disco (con validación de magic bytes) y siempre queda una familia
+  embebida de egui como respaldo.
+- Al citar datos verificados el modelo a veces recortaba nombres
+  (`Accel Blst`) o inventaba probabilidades que no estaban en los datos; con
+  temperatura baja, reglas explícitas de citación literal y la QA end-to-end
+  pasando 5/5 de forma repetida.
+- Los canales `ws_manual_tx` y `sync_tx` de la GUI estaban cableados pero sin
+  botón que los usara; el panel WORLDSTATE ahora tiene `🔄 Actualizar` e
+  `📥 Sync WFCD`.
+- Warnings de la feature `gui` eliminados: imports sin usar, literales `f32`
+  implícitos, campos y helpers sin uso.
 
 [1.0.0]: https://github.com/FabianGallardo-coder/Cephalon_Mate/releases/tag/v1.0.0
