@@ -10,6 +10,7 @@ use crate::brain::chat::{ChatMessage, StreamMsg};
 use crate::brain::client::OllamaClient;
 use crate::brain::tools;
 use crate::brain::worldstate::WorldState;
+use crate::brain::items::{init_db, count_items, set_items_db};
 use crate::config::Config;
 use crate::ui::ChatEntry;
 use crate::brain::intent::{prefetch_intents, prefetch_unknowns, asks_game_data};
@@ -108,6 +109,16 @@ impl CephalonGui {
                 egui::TextureOptions::default(),
             )
         });
+
+        // BD de items: inicializar ANTES de spawn_wfcd_sync (igual que la TUI)
+        let items_db = init_db().expect("init_db");
+        let count = count_items(&items_db).unwrap_or(0);
+        set_items_db(items_db);
+        if count == 0 {
+            eprintln!("[items] BD vacía: sincronizando WFCD en background…");
+        } else {
+            eprintln!("[items] BD cargada: {count} items");
+        }
 
         // Shared state inicial
         let state = SharedState {
